@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Pakistan: Beyond the Streets 3D</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8ea6ad;font-family:system-ui;color:#fff;touch-action:none}canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}.pill{background:#10232ddd;border:1px solid #ffffff35;border-radius:12px;padding:8px 11px;font-size:12px;box-shadow:0 3px 12px #0005}#brand{font-weight:850}#stats{text-align:right;line-height:1.5}#city{position:absolute;top:67px;right:8px;background:#10232dee;color:white;border:1px solid #ffffff55;border-radius:9px;padding:7px}
+#stickBase{position:absolute;left:18px;bottom:25px;width:142px;height:142px;border-radius:50%;background:#10232d88;border:2px solid #ffffff75;box-shadow:inset 0 0 20px #0006}#stick{position:absolute;width:58px;height:58px;left:40px;top:40px;border-radius:50%;background:linear-gradient(145deg,#f2d092,#a76c2e);border:2px solid white;box-shadow:0 4px 12px #0008}
+#actions{position:absolute;right:12px;bottom:25px;display:flex;flex-direction:column;gap:8px}.act{min-width:105px;padding:12px 14px;border:1px solid #ffffff55;border-radius:12px;background:#10232de8;color:#fff;font-weight:800;font-size:13px}.act:active{background:#94612c}
+#tip{position:absolute;left:50%;top:70px;transform:translateX(-50%);background:#10232dcc;border-radius:18px;padding:7px 12px;font-size:11px;white-space:nowrap}
+#dialog{display:none;position:absolute;left:50%;bottom:185px;transform:translateX(-50%);width:88%;max-width:390px;background:#10232df2;border:1px solid #ffffff55;border-radius:14px;padding:12px;font-size:13px;line-height:1.5}#dialog button{float:right;background:none;border:0;color:white;font-size:20px}
+#start{position:absolute;z-index:50;inset:0;display:grid;pointer-events:auto;touch-action:manipulation;place-items:center;background:linear-gradient(#122833dd,#122833ee);padding:24px;text-align:center}#start section{max-width:340px;background:#172d37;border:1px solid #ffffff44;border-radius:20px;padding:24px}#start h1{font-size:22px;margin:0 0 8px}#start p{font-size:13px;color:#d1dce0;line-height:1.5}#go{border:0;background:#e8bd68;color:#24180a;font-weight:900;padding:13px 22px;border-radius:12px}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><div class="pill"><div id="brand">🇵🇰 PAKISTAN: BEYOND THE STREETS</div><small>3D CITY • SINGLE PLAYER</small></div><div class="pill" id="stats"><b id="cityName">KARACHI</b><br><span id="cash">PKR 2,000</span> · <span id="mode">WALKING</span></div></div>
+<select id="city"><option>Karachi</option><option>Larkana</option><option>Sukkur</option></select><div id="tip">Drag analog stick to move · approach a vehicle to drive</div>
+<div id="stickBase"><div id="stick"></div></div><div id="actions"><button class="act" id="talk">TALK</button><button class="act" id="drive">DRIVE</button><button class="act" id="job">GET A JOB</button><button class="act" id="exit" style="display:none">EXIT VEHICLE</button></div>
+<div id="dialog"><button id="close">×</button><b id="who">Resident</b><div id="words"></div></div>
+<div id="start"><section><h1>Pakistan: Beyond the Streets</h1><p>A lightweight, self-contained 3D city game. Choose a city, explore, meet locals and try driving.</p><button id="go">ENTER CITY</button><p>Best played in landscape mode. Use the round analog stick on the left.</p></section></div>
+<script>
+(()=>{const canvas=document.getElementById('c'),gl=canvas.getContext('webgl',{antialias:true,alpha:false});if(!gl){document.getElementById('tip').textContent='This browser does not support WebGL. Try Safari.';return;}
+const vs=`attribute vec3 p;attribute vec3 col;uniform mat4 mvp;varying vec3 v;void main(){v=col;gl_Position=mvp*vec4(p,1.);}`;
+const fs=`precision mediump float;varying vec3 v;void main(){gl_FragColor=vec4(v,1.);}`;
+function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s;}let prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,vs));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);gl.useProgram(prog);
+const locP=gl.getAttribLocation(prog,'p'),locC=gl.getAttribLocation(prog,'col'),locM=gl.getUniformLocation(prog,'mvp');
+const verts=[],colors=[];function tri(a,b,c,color){for(let v of [a,b,c]){verts.push(...v);colors.push(...color)}}
+function quad(a,b,c,d,color){tri(a,b,c,color);tri(a,c,d,color)}
+function cube(x,y,z,w,h,d,color){let x0=x-w/2,x1=x+w/2,y0=y-h/2,y1=y+h/2,z0=z-d/2,z1=z+d/2;quad([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],color);quad([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],color);quad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],color);quad([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],color);quad([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0],color);quad([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],color);}
+function person(x,z,color){cube(x,0.95,z,.5,1.3,.42,color);cube(x,1.75,z,.42,.42,.42,[.55,.34,.23]);cube(x-.14,.25,z,.17,.5,.2,[.13,.16,.2]);cube(x+.14,.25,z,.17,.5,.2,[.13,.16,.2]);}
+function car(x,z,color,cart=false){cube(x,.48,z,cart?1.7:2,cart?.55:.7,cart?2.5:3.6,color);if(cart){cube(x,.95,z,1.3,.6,1.4,[.55,.34,.16]);person(x,z-1.7,[.48,.32,.2]);}else{cube(x,1.02,z-.25,1.5,.62,1.8,[.13,.27,.32]);}for(let s of [-1,1])for(let q of [-1,1])cube(x+s*(cart?.9:1.02),.28,z+q*(cart? .8:1.1),.22,.48,.5,[.06,.06,.06]);}
+function cityWorld(name){verts.length=0;colors.length=0;cube(0,-.25,0,190,.4,190,[.54,.57,.43]);cube(0,-.02,0,16,.12,180,[.17,.19,.2]);cube(0,-.01,0,180,.12,14,[.17,.19,.2]);for(let k=-85;k<90;k+=9){cube(0,.06,k,.18,.02,3,[.85,.77,.58]);cube(k,.06,0,3,.02,.18,[.85,.77,.58]);}
+let palette=name==='Karachi'?[[.73,.68,.56],[.46,.57,.59],[.66,.42,.32]]:name==='Larkana'?[[.72,.59,.4],[.63,.47,.34],[.8,.73,.58]]:[[.68,.64,.51],[.48,.58,.55],[.68,.46,.34]];
+for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){if(Math.abs(i)<2||Math.abs(j)<2)continue;let x=i*19,z=j*19,w=8+(i*j%3+3)%3*1.5,h=5+((i*i+j*j)%4)*2;cube(x,h/2,z,w,h,w,palette[Math.abs(i+j)%3]);for(let yy=1.5;yy<h-1;yy+=2)for(let xx=-w/2+1;xx<w/2;xx+=2)cube(x+xx,yy,z+w/2+.04,.7,.8,.08,[.12,.25,.3]);}
+let people=[];for(let i=0;i<14;i++){let x=((i*17)%65)-32,z=((i*29)%70)-35;if(Math.abs(x)>11||Math.abs(z)>11){person(x,z,[.17+.04*(i%4),.3+.04*(i%3),.24+.05*(i%5)]);people.push([x,z]);}}
+car(5,7,[.16,.32,.48]);car(-7,-5,[.55,.17,.14]);car(20,15,[.65,.52,.18]);car(-18,8,[.28,.4,.3]);car(24,-18,[.5,.31,.14],true);
+return people;}
+let people=cityWorld('Karachi'),cityName='Karachi',money=2000,player={x:0,z:22,yaw:0},vehicle=null,job=false;
+let data=gl.createBuffer(),colbuf=gl.createBuffer();function upload(){gl.bindBuffer(gl.ARRAY_BUFFER,data);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.STATIC_DRAW);gl.enableVertexAttribArray(locP);gl.vertexAttribPointer(locP,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,colbuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(colors),gl.STATIC_DRAW);gl.enableVertexAttribArray(locC);gl.vertexAttribPointer(locC,3,gl.FLOAT,false,0,0);}upload();
+function perspective(fovy,aspect,n,f){let t=1/Math.tan(fovy/2);return [t/aspect,0,0,0,0,t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0];}
+function look(eye,center){let z=norm(sub(eye,center)),x=norm(cross([0,1,0],z)),y=cross(z,x);return [x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1];}
+function sub(a,b){return a.map((v,i)=>v-b[i])}function dot(a,b){return a.reduce((s,v,i)=>s+v*b[i],0)}function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}function norm(a){let l=Math.hypot(...a)||1;return a.map(v=>v/l)}function mul(a,b){let o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o;}
+let joy={x:0,y:0},base=document.getElementById('stickBase'),knob=document.getElementById('stick'),pid=null;
+function moveJoy(e){let r=base.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,m=r.width*.32,l=Math.hypot(dx,dy);if(l>m){dx*=m/l;dy*=m/l;}joy.x=dx/m;joy.y=dy/m;knob.style.transform=`translate(${dx}px,${dy}px)`;}
+base.onpointerdown=e=>{pid=e.pointerId;base.setPointerCapture(pid);moveJoy(e)};base.onpointermove=e=>{if(pid===e.pointerId)moveJoy(e)};function release(e){if(pid===e.pointerId){pid=null;joy={x:0,y:0};knob.style.transform='translate(0,0)'}}base.onpointerup=release;base.onpointercancel=release;
+function popup(title,text){document.getElementById('who').textContent=title;document.getElementById('words').textContent=text;document.getElementById('dialog').style.display='block';}
+document.getElementById('close').onclick=()=>document.getElementById('dialog').style.display='none';
+document.getElementById('talk').onclick=()=>popup('Local resident',cityName==='Larkana'?'ادا، ڪيئن آهيو؟ شهر ۾ ڀلي ڪري آيا!':cityName==='Sukkur'?'السلام علیکم سائیں، کہاں جانا ہے؟':'Assalam-o-alaikum bhai! Kya haal hai? Chai piyoge?');
+document.getElementById('drive').onclick=()=>{if(vehicle){popup('Driving','You are already driving.');return;}if(Math.hypot(player.x-5,player.z-7)<9||Math.hypot(player.x+7,player.z+5)<9||Math.hypot(player.x-24,player.z+18)<9){vehicle='vehicle';document.getElementById('mode').textContent='DRIVING';document.getElementById('exit').style.display='block';popup('Vehicle','You entered a nearby vehicle. Use the analog stick to drive.');}else popup('No vehicle nearby','Walk closer to a car or donkey cart.');};
+document.getElementById('exit').onclick=()=>{vehicle=null;document.getElementById('mode').textContent='WALKING';document.getElementById('exit').style.display='none';};
+document.getElementById('job').onclick=()=>{if(!job){job=true;money+=500;document.getElementById('cash').textContent='PKR '+money.toLocaleString();popup('Job accepted','You got a local shop shift. Starter payment: PKR 500.');}else popup('Your job','You are employed at a local shop.');};
+document.getElementById('city').onchange=e=>{cityName=e.target.value;people=cityWorld(cityName);upload();player.x=0;player.z=22;document.getElementById('cityName').textContent=cityName.toUpperCase();popup('Welcome to '+cityName,'Explore the streets and meet local residents.');};
+const startScreen=document.getElementById('start');
+const enterButton=document.getElementById('go');
+function enterCityNow(ev){if(ev){ev.preventDefault();ev.stopPropagation();}startScreen.style.display='none';startScreen.style.visibility='hidden';startScreen.style.pointerEvents='none';}
+enterButton.addEventListener('click',enterCityNow,{passive:false});
+enterButton.addEventListener('pointerup',enterCityNow,{passive:false});
+enterButton.addEventListener('touchend',enterCityNow,{passive:false});
+function resize(){let dpr=Math.min(devicePixelRatio||1,1.5);canvas.width=Math.floor(innerWidth*dpr);canvas.height=Math.floor(innerHeight*dpr);gl.viewport(0,0,canvas.width,canvas.height)}addEventListener('resize',resize);resize();
+let prev=0;function frame(t){let dt=Math.min(.04,(t-prev)/1000||.016);prev=t;let speed=vehicle?13:6.5;let dx=joy.x*speed*dt,dz=joy.y*speed*dt;player.x=Math.max(-85,Math.min(85,player.x+dx));player.z=Math.max(-85,Math.min(85,player.z+dz));if(vehicle){/* vehicle movement represented by faster player movement */}let target=[player.x,0,player.z],eye=[player.x+9,9,player.z+12];let view=look(eye,target),proj=perspective(1.05,canvas.width/canvas.height,.1,250);gl.clearColor(.56,.68,.72,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.uniformMatrix4fv(locM,false,new Float32Array(mul(proj,view)));const worldCount=verts.length/3;
+ gl.drawArrays(gl.TRIANGLES,0,worldCount);
+ // Render the player as a visible third-person character.
+ const pv=[],pc=[];
+ function pt(a,b,c,col){for(const v of [a,b,c]){pv.push(...v);pc.push(...col)}}
+ function pq(a,b,c,d,col){pt(a,b,c,col);pt(a,c,d,col)}
+ function pb(x,y,z,w,h,d,col){let x0=x-w/2,x1=x+w/2,y0=y-h/2,y1=y+h/2,z0=z-d/2,z1=z+d/2;pq([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],col);pq([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],col);pq([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],col);pq([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],col);pq([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0],col);pq([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],col);}
+ pb(player.x,.95,player.z,.62,1.15,.42,[.12,.28,.25]);pb(player.x,1.72,player.z,.43,.43,.43,[.57,.36,.25]);pb(player.x-.17,.28,player.z,.2,.56,.23,[.12,.14,.18]);pb(player.x+.17,.28,player.z,.2,.56,.23,[.12,.14,.18]);
+ gl.bindBuffer(gl.ARRAY_BUFFER,data);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pv),gl.DYNAMIC_DRAW);gl.vertexAttribPointer(locP,3,gl.FLOAT,false,0,0);
+ gl.bindBuffer(gl.ARRAY_BUFFER,colbuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pc),gl.DYNAMIC_DRAW);gl.vertexAttribPointer(locC,3,gl.FLOAT,false,0,0);
+ gl.drawArrays(gl.TRIANGLES,0,pv.length/3);
+ // Restore static city buffers for the next frame.
+ gl.bindBuffer(gl.ARRAY_BUFFER,data);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.STATIC_DRAW);gl.vertexAttribPointer(locP,3,gl.FLOAT,false,0,0);
+ gl.bindBuffer(gl.ARRAY_BUFFER,colbuf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(colors),gl.STATIC_DRAW);gl.vertexAttribPointer(locC,3,gl.FLOAT,false,0,0);
+ requestAnimationFrame(frame);}requestAnimationFrame(frame);
+})();
+</script></body></html>
